@@ -559,6 +559,14 @@ class CreateInstanceWidget(CentralWidgets):
             self.selection_changed
         )
 
+        self.is_generate_desktop_entry_widget = OptionWidgetBool(
+            name="Generate desktop entry",
+            description="Generates a new desktop entry and updates entries database",
+            data=True,
+            bubblejail_setting_name="",
+        )
+        self.main_layout.addWidget(self.is_generate_desktop_entry_widget.widget)
+
         self.name_widget.line_edit.textChanged.connect(self.refresh_create_button)
 
         self.profile_text = QLabel("No profile selected")
@@ -635,7 +643,7 @@ class CreateInstanceWidget(CentralWidgets):
         BubblejailDirectories.create_new_instance(
             new_name=new_instance_name,
             profile_name=profile_name,
-            create_dot_desktop=True,
+            create_dot_desktop=self.is_generate_desktop_entry_widget.get_boolean(),
         )
         self.parent.switch_to_selector()
 
