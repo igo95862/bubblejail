@@ -9,7 +9,7 @@ from pathlib import Path
 from readline import read_history_file, set_history_length, write_history_file
 from shlex import split as shelx_split
 from traceback import print_exc
-from typing import Any
+from typing import Any, Iterator
 
 # How to run testing bubblejail
 # 1. Create venv using provided helper script:
@@ -23,6 +23,7 @@ from typing import Any
 PROJECT_ROOT_PATH = Path(__file__).parent.parent
 BUILD_DIR = PROJECT_ROOT_PATH / "build"
 TEST_DIR = BUILD_DIR / "bubblejail_test"
+DATA_CONF_DIR = PROJECT_ROOT_PATH / "data/usr-share/bubblejail"
 
 
 def setup_test_env() -> None:
@@ -72,6 +73,13 @@ def setup_mocks() -> None:
         "runtime_dir",
         property(fget=runtime_dir),
     )
+
+    from bubblejail.bubblejail_directories import BubblejailDirectories
+
+    def conf_dirs(self: type[BubblejailDirectories]) -> Iterator[Path]:
+        yield DATA_CONF_DIR
+
+    setattr(BubblejailDirectories, "iter_config_dirs", classmethod(conf_dirs))
 
 
 def shell_main() -> None:
