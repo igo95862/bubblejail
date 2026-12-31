@@ -1538,12 +1538,12 @@ class XdgDesktopPortal(BubblejailService):
         yield DbusSessionCall(
             bus_name="org.freedesktop.portal.Desktop",
             interface_method="org.freedesktop.portal.Request.*",
-            object_path="/org/freedesktop/portal/desktop",
+            object_path="/org/freedesktop/portal/desktop/request/*",
         )
         yield DbusSessionCall(
             bus_name="org.freedesktop.portal.Desktop",
             interface_method="org.freedesktop.portal.Session.*",
-            object_path="/org/freedesktop/portal/desktop",
+            object_path="/org/freedesktop/portal/desktop/session/*",
         )
         # GTK_USE_PORTAL=1 seems to still have effect on Firefox
         # but GDK_DEBUG=portals does not.
