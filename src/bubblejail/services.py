@@ -381,7 +381,22 @@ class CommonSettings(BubblejailService):
     description = "Settings that don't fit in any particular category"
 
 
+@dataclass(slots=True)
+class X11Settings:
+    required: bool = field(
+        default=True,
+        metadata=SettingFieldMetadata(
+            pretty_name="Required",
+            description=(
+                "When required and is missing the sandbox initialisation will fail. "
+                "Detected by checking for DISPLAY environment variable."
+            ),
+        ),
+    )
+
+
 class X11(BubblejailService):
+    Settings = X11Settings
 
     @staticmethod
     def x11_socket_path(display_var: str) -> str | None:
@@ -419,6 +434,19 @@ class X11(BubblejailService):
         return f"/tmp/.X11-unix/X{displaynumber}"
 
     def iter_bwrap_options(self) -> ServiceGeneratorType:
+        settings = self.context.x11
+        if settings is None:
+            raise RuntimeError
+
+        display_env = environ.get("DISPLAY")
+        if not display_env:
+            if settings.required:
+                raise BubblejailInitializationError(
+                    "X11 service is required but DISPLAY "
+                    "environment variable is missing."
+                )
+            else:
+                return
 
         for x in XDG_DESKTOP_VARS:
             if x not in environ:
@@ -437,9 +465,9 @@ class X11(BubblejailService):
 
             yield EnvironVar(x)
 
-        yield EnvironVar("DISPLAY")
+        yield EnvironVar("DISPLAY", display_env)
 
-        if x11_socket_path := self.x11_socket_path(environ["DISPLAY"]):
+        if x11_socket_path := self.x11_socket_path(display_env):
             yield ReadOnlyBind(x11_socket_path)
 
         x_authority_path_str = environ.get("XAUTHORITY")
@@ -1713,7 +1741,7 @@ SERVICES_MAP: dict[str, type[BubblejailService]] = {
 @dataclass(slots=True)
 class ServicesConfig:
     common: CommonSettingsSettings | None = None
-    x11: EmptySettings | None = None
+    x11: X11Settings | None = None
     wayland: WaylandSettings | None = None
     network: EmptySettings | None = None
     pulse_audio: EmptySettings | None = None
