@@ -457,14 +457,37 @@ class X11(BubblejailService):
     )
 
 
-class Wayland(BubblejailService):
-    def iter_bwrap_options(self) -> ServiceGeneratorType:
+@dataclass(slots=True)
+class WaylandSettings:
+    required: bool = field(
+        default=True,
+        metadata=SettingFieldMetadata(
+            pretty_name="Required",
+            description=(
+                "When required and is missing the sandbox initialisation will fail. "
+                "Detected by checking for WAYLAND_DISPLAY environment variable."
+            ),
+        ),
+    )
 
-        try:
-            wayland_display_env = environ["WAYLAND_DISPLAY"]
-        except KeyError:
-            print("wayland: No wayland display.", file=stderr)
-            raise
+
+class Wayland(BubblejailService):
+    Settings = WaylandSettings
+
+    def iter_bwrap_options(self) -> ServiceGeneratorType:
+        settings = self.context.wayland
+        if settings is None:
+            raise RuntimeError
+
+        wayland_display_env = environ.get("WAYLAND_DISPLAY")
+        if not wayland_display_env:
+            if settings.required:
+                raise BubblejailInitializationError(
+                    "Wayland service is required but WAYLAND_DISPLAY "
+                    "environment variable is missing."
+                )
+            else:
+                return
 
         for x in XDG_DESKTOP_VARS:
             if x in environ:
@@ -1691,7 +1714,7 @@ SERVICES_MAP: dict[str, type[BubblejailService]] = {
 class ServicesConfig:
     common: CommonSettingsSettings | None = None
     x11: EmptySettings | None = None
-    wayland: EmptySettings | None = None
+    wayland: WaylandSettings | None = None
     network: EmptySettings | None = None
     pulse_audio: EmptySettings | None = None
     home_share: HomeShareSettings | None = None
