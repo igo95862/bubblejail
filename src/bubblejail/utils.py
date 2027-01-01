@@ -25,3 +25,12 @@ async def aread_once(read_io: BinaryIO, timeout: float = 3.0) -> bytes:
         return await wait_for(read_future, timeout=timeout)
     finally:
         loop.remove_reader(read_io)
+
+
+def copy_data_to_temp_file(data: bytes) -> BinaryIO:
+    from tempfile import TemporaryFile
+
+    temp_file = TemporaryFile(mode="w+b")
+    temp_file.write(data)
+    temp_file.seek(0)
+    return temp_file

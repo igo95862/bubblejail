@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from typing import BinaryIO
+
     Pathlike = str | Path
 
 
@@ -149,18 +151,30 @@ class BwrapRawArgs(SandboxConfigBase):
         yield from self.raw_args
 
 
-class FileTransfer:
-    __slots__ = ("content", "dest", "permissions")
+class FileTransfer(FilesystemConfigBase):
+    __slots__ = ("content", "_temp_file")
+    arg_word = "--ro-bind-data"
 
     def __init__(self, content: bytes, dest: Pathlike, permissions: int | None = None):
+        super().__init__(dest, permissions)
         self.content = content
-        self.dest = str(dest)
-        self.permissions = permissions
+        self._temp_file: BinaryIO | None = None
 
-    def permissions_args(self) -> Iterator[str]:
-        if self.permissions is not None:
-            yield "--perms"
-            yield f"{self.permissions:04o}"
+    def get_temp_file(self) -> BinaryIO:
+        if self._temp_file is not None:
+            return self._temp_file
+
+        from .utils import copy_data_to_temp_file
+
+        new_tempfile = copy_data_to_temp_file(self.content)
+        self._temp_file = new_tempfile
+        return new_tempfile
+
+    def to_args(self) -> Iterator[str]:
+        yield from self._to_permissions_args()
+        yield self.arg_word
+        yield str(self.get_temp_file().fileno())
+        yield self.dest
 
 
 class DbusCommon:

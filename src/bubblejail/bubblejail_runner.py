@@ -13,7 +13,6 @@ from os import environ, kill, pipe2
 from signal import SIGTERM
 from socket import AF_UNIX, socket
 from sys import stderr
-from tempfile import TemporaryFile
 from traceback import print_exc
 from typing import TYPE_CHECKING
 
@@ -40,13 +39,6 @@ if TYPE_CHECKING:
 
     from .bubblejail_instance import BubblejailInstance
     from .services import ServiceContainer
-
-
-def copy_data_to_temp_file(data: bytes) -> IO[bytes]:
-    temp_file = TemporaryFile()
-    temp_file.write(data)
-    temp_file.seek(0)
-    return temp_file
 
 
 class BubblejailRunner:
@@ -155,22 +147,13 @@ class BubblejailRunner:
                 elif isinstance(config, ServiceWantsDbusSessionBind):
                     config = config_iterator.send(self.dbus_session_socket_path)
 
+                if isinstance(config, FileTransfer):
+                    temp_file = config.get_temp_file()
+                    self.bwrap_temp_files.append(temp_file)
+                    self.file_descriptors_to_pass.append(temp_file.fileno())
+
                 if isinstance(config, SandboxConfigBase):
                     self.bwrap_options_args.extend(config.to_args())
-                elif isinstance(config, FileTransfer):
-                    # Copy files
-                    temp_f = copy_data_to_temp_file(config.content)
-                    self.bwrap_temp_files.append(temp_f)
-                    temp_file_descriptor = temp_f.fileno()
-                    self.file_descriptors_to_pass.append(temp_file_descriptor)
-                    self.bwrap_options_args.extend(config.permissions_args())
-                    self.bwrap_options_args.extend(
-                        (
-                            "--ro-bind-data",
-                            str(temp_file_descriptor),
-                            config.dest,
-                        )
-                    )
                 elif isinstance(config, (DbusSessionArgs, DbusSystemArgs)):
                     self.dbus_proxy.add_dbus_rule(config)
                 elif isinstance(config, SeccompDirective):
@@ -261,6 +244,8 @@ class BubblejailRunner:
 
     def get_args_file_descriptor(self) -> int:
         options_null = "\0".join(self.bwrap_options_args)
+
+        from .utils import copy_data_to_temp_file
 
         args_tempfile = copy_data_to_temp_file(options_null.encode())
         args_tempfile_fileno = args_tempfile.fileno()
