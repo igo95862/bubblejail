@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2019-2022 igo95862
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Iterator
 from os import environ
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -11,63 +11,74 @@ if TYPE_CHECKING:
     Pathlike = str | Path
 
 
-class BwrapConfigBase:
+class SandboxConfigBase:
     __slots__ = ()
     arg_word: str
 
-    def to_args(self) -> Generator[str, None, None]:
+    def to_args(self) -> Iterator[str]:
         yield self.arg_word
 
+    def get_sort_key(self) -> str | None:
+        return None
 
-class ShareNetwork(BwrapConfigBase):
+
+class ShareNetwork(SandboxConfigBase):
     __slots__ = ()
     arg_word = "--share-net"
 
 
-class BwrapOptionWithPermissions(BwrapConfigBase):
-    __slots__ = ("permissions",)
+class FilesystemConfigBase(SandboxConfigBase):
+    __slots__ = ("permissions", "dest")
 
-    def __init__(self, permissions: int | None = None):
+    def __init__(self, dest: Pathlike, permissions: int | None = None):
         super().__init__()
         self.permissions = permissions
+        self.dest = str(dest)
 
-    def to_args(self) -> Generator[str, None, None]:
+    def _to_permissions_args(self) -> Iterator[str]:
         if self.permissions is not None:
             yield "--perms"
             yield f"{self.permissions:04o}"
 
-        yield from super().to_args()
+    def to_args(self) -> Iterator[str]:
+        yield from self._to_permissions_args()
+        yield self.arg_word
+        yield self.dest
+
+    def get_sort_key(self) -> str:
+        return self.dest
 
 
-class DirCreate(BwrapOptionWithPermissions):
-    __slots__ = ("dest",)
+class FilesystemMappingBase(FilesystemConfigBase):
+    __slots__ = ("src",)
+
+    def __init__(
+        self,
+        src: Pathlike,
+        dest: Pathlike | None = None,
+        permissions: int | None = None,
+    ):
+        super().__init__(dest=dest or src, permissions=permissions)
+        self.src = str(src)
+
+    def to_args(self) -> Iterator[str]:
+        yield from self._to_permissions_args()
+        yield self.arg_word
+        yield self.src
+        yield self.dest
+
+
+class DirCreate(FilesystemConfigBase):
+    __slots__ = ()
     arg_word = "--dir"
 
-    def __init__(self, dest: Pathlike, permissions: int | None = None):
-        super().__init__(permissions)
-        self.dest = str(dest)
 
-    def to_args(self) -> Generator[str, None, None]:
-        yield from super().to_args()
-        yield self.dest
-
-
-class Symlink(BwrapConfigBase):
-    __slots__ = ("source", "dest")
+class Symlink(FilesystemMappingBase):
+    __slots__ = ()
     arg_word = "--symlink"
 
-    def __init__(self, source: Pathlike, dest: Pathlike):
-        super().__init__()
-        self.source = str(source)
-        self.dest = str(dest)
 
-    def to_args(self) -> Generator[str, None, None]:
-        yield from super().to_args()
-        yield self.source
-        yield self.dest
-
-
-class EnvironVar(BwrapConfigBase):
+class EnvironVar(SandboxConfigBase):
     __slots__ = ("var_name", "var_value")
     arg_word = "--setenv"
 
@@ -76,45 +87,34 @@ class EnvironVar(BwrapConfigBase):
         self.var_name = var_name
         self.var_value = var_value
 
-    def to_args(self) -> Generator[str, None, None]:
+    def to_args(self) -> Iterator[str]:
         yield from super().to_args()
 
         yield self.var_name
         yield (self.var_value if self.var_value is not None else environ[self.var_name])
 
 
-class ReadOnlyBind(BwrapConfigBase):
-    __slots__ = ("source", "dest")
+class ReadOnlyBind(FilesystemMappingBase):
+    __slots__ = ()
     arg_word = "--ro-bind"
 
-    def __init__(self, source: Pathlike, dest: Pathlike | None = None):
-        super().__init__()
-        self.source = str(source)
-        self.dest = str(dest) if dest is not None else str(source)
 
-    def to_args(self) -> Generator[str, None, None]:
-        yield from super().to_args()
-
-        yield self.source
-        yield self.dest
-
-
-class ReadOnlyBindTry(ReadOnlyBind):
+class ReadOnlyBindTry(FilesystemMappingBase):
     __slots__ = ()
     arg_word = "--ro-bind-try"
 
 
-class Bind(ReadOnlyBind):
+class Bind(FilesystemMappingBase):
     __slots__ = ()
     arg_word = "--bind"
 
 
-class BindTry(ReadOnlyBind):
+class BindTry(FilesystemMappingBase):
     __slots__ = ()
     arg_word = "--bind-try"
 
 
-class DevBind(ReadOnlyBind):
+class DevBind(FilesystemMappingBase):
     __slots__ = ()
     arg_word = "--dev-bind"
 
@@ -124,7 +124,7 @@ class DevBindTry(ReadOnlyBind):
     arg_word = "--dev-bind-try"
 
 
-class ChangeDir(BwrapConfigBase):
+class ChangeDir(SandboxConfigBase):
     __slots__ = ("dest",)
     arg_word = "--chdir"
 
@@ -132,12 +132,12 @@ class ChangeDir(BwrapConfigBase):
         super().__init__()
         self.dest = str(dest)
 
-    def to_args(self) -> Generator[str, None, None]:
+    def to_args(self) -> Iterator[str]:
         yield from super().to_args()
         yield self.dest
 
 
-class BwrapRawArgs(BwrapConfigBase):
+class BwrapRawArgs(SandboxConfigBase):
     __slots__ = ("raw_args",)
     arg_word = ""
 
@@ -145,7 +145,7 @@ class BwrapRawArgs(BwrapConfigBase):
         super().__init__()
         self.raw_args = raw_args
 
-    def to_args(self) -> Generator[str, None, None]:
+    def to_args(self) -> Iterator[str]:
         yield from self.raw_args
 
 
@@ -157,7 +157,7 @@ class FileTransfer:
         self.dest = str(dest)
         self.permissions = permissions
 
-    def permissions_args(self) -> Generator[str, None, None]:
+    def permissions_args(self) -> Iterator[str]:
         if self.permissions is not None:
             yield "--perms"
             yield f"{self.permissions:04o}"

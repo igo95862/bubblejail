@@ -25,7 +25,6 @@ from xdg import BaseDirectory
 
 from .bwrap_config import (
     Bind,
-    BwrapConfigBase,
     BwrapRawArgs,
     ChangeDir,
     DbusCommon,
@@ -43,6 +42,7 @@ from .bwrap_config import (
     LaunchArguments,
     ReadOnlyBind,
     ReadOnlyBindTry,
+    SandboxConfigBase,
     SeccompDirective,
     SeccompSyscallErrno,
     ShareNetwork,
@@ -75,7 +75,7 @@ class ServiceWantsDbusSessionBind(ServiceWantsSend): ...
 
 if TYPE_CHECKING:
     ServiceIterTypes = (
-        BwrapConfigBase
+        SandboxConfigBase
         | FileTransfer
         | SeccompDirective
         | LaunchArguments

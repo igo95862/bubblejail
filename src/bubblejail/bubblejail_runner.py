@@ -21,11 +21,11 @@ from .bubblejail_seccomp import SeccompState
 from .bubblejail_utils import BubblejailSettings
 from .bwrap_config import (
     Bind,
-    BwrapConfigBase,
     DbusSessionArgs,
     DbusSystemArgs,
     FileTransfer,
     LaunchArguments,
+    SandboxConfigBase,
     SeccompDirective,
 )
 from .dbus_proxy import DBusLogEnum, XdgDbusProxy
@@ -155,7 +155,7 @@ class BubblejailRunner:
                 elif isinstance(config, ServiceWantsDbusSessionBind):
                     config = config_iterator.send(self.dbus_session_socket_path)
 
-                if isinstance(config, BwrapConfigBase):
+                if isinstance(config, SandboxConfigBase):
                     self.bwrap_options_args.extend(config.to_args())
                 elif isinstance(config, FileTransfer):
                     # Copy files
