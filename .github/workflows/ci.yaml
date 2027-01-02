@@ -72,4 +72,4 @@ jobs:
           python -m tools.venv_setup
       - name: Run unit tests
         run: |
-          ./venv/bin/python -m unittest
+          ./venv/bin/python -m unittest --verbose
