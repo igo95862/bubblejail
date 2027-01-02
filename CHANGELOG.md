@@ -3,6 +3,28 @@ SPDX-License-Identifier: GPL-3.0-or-later
 SPDX-FileCopyrightText: 2023 igo95862
 -->
 
+# 0.11.0
+
+## Features
+
+* New `ntsync` service. Provides access to `/dev/ntsync` device which is used by Wine/Proton
+  for better translation. Enabled on Steam profile but if you created Steam instance before
+  this version **you need to manually enable it**.
+* `home_share`: Added `home_paths_read_only` setting that mounts home paths as read only.
+  (requested and implemented by @Syntrait)
+* Added new checkbox to GUI whether or not to generate desktop entry when creating new instance.
+  (requested by @imthosea)
+* `x11` and `wayland` services now have `required` setting which controls if service is required
+  to be passed to sandbox. For example, if X11 is not running and `required` is set to false the
+  `x11` service won't do anything. Most profiles have been updated to provide both `x11` and `wayland`
+  in optional manner.
+
+## Fixes
+
+* `direct_rendering`: Fix Proton-GE not working by using new device selection algorithm.
+  (reported by @Syntrait)
+* `xdg_desktop_portal`: Fixed inhibit and other requests unable to be closed. (reported by @Gur0v)
+
 # 0.10.4
 
 * Fixed sandbox initialization sometimes failing because of race conditions.
