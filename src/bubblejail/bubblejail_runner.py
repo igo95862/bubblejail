@@ -6,6 +6,7 @@ from asyncio import Future, create_subprocess_exec, get_running_loop, wait_for
 from contextlib import asynccontextmanager, contextmanager
 from contextlib import suppress as exc_suppress
 from io import StringIO
+from itertools import chain
 from json import loads as json_loads
 from os import O_CLOEXEC, O_NONBLOCK
 from os import close as close_fd
@@ -132,6 +133,12 @@ class BubblejailRunner:
             if colorterm_env := environ.get("COLORTERM"):
                 self.bwrap_options_args.extend(("--setenv", "COLORTERM", colorterm_env))
 
+        sandboxing_primitives: list[SandboxConfigBase] = [
+            # Bind system D-Bus proxy twice, in /var and /run
+            Bind(self.dbus_system_socket_path, "/var/run/dbus/system_bus_socket"),
+            Bind(self.dbus_system_socket_path, "/run/dbus/system_bus_socket"),
+        ]
+
         for service in self.services_config.iter_services():
             config_iterator = service.iter_bwrap_options()
 
@@ -153,7 +160,7 @@ class BubblejailRunner:
                     self.file_descriptors_to_pass.append(temp_file.fileno())
 
                 if isinstance(config, SandboxConfigBase):
-                    self.bwrap_options_args.extend(config.to_args())
+                    sandboxing_primitives.append(config)
                 elif isinstance(config, (DbusSessionArgs, DbusSystemArgs)):
                     self.dbus_proxy.add_dbus_rule(config)
                 elif isinstance(config, SeccompDirective):
@@ -177,19 +184,6 @@ class BubblejailRunner:
         self.post_init_hooks.extend(self.services_config.iter_post_init_hooks())
         self.post_shutdown_hooks.extend(self.services_config.iter_post_shutdown_hooks())
 
-        # Bind twice, in /var and /run
-        self.bwrap_options_args.extend(
-            Bind(
-                str(self.dbus_system_socket_path), "/var/run/dbus/system_bus_socket"
-            ).to_args()
-        )
-
-        self.bwrap_options_args.extend(
-            Bind(
-                str(self.dbus_system_socket_path), "/run/dbus/system_bus_socket"
-            ).to_args()
-        )
-
         # Info fd pipe
         self.info_fd_pipe_read, self.info_fd_pipe_write = pipe2(O_NONBLOCK | O_CLOEXEC)
         self.file_descriptors_to_pass.append(self.info_fd_pipe_write)
@@ -200,6 +194,13 @@ class BubblejailRunner:
                 O_NONBLOCK | O_CLOEXEC
             )
             self.file_descriptors_to_pass.append(self.ready_fd_pipe_read)
+
+        self.bwrap_options_args.extend(
+            chain.from_iterable(
+                sp.to_args()
+                for sp in sorted(sandboxing_primitives, key=lambda p: p.get_sort_key())
+            )
+        )
 
         self.bwrap_options_args.extend(self.bwrap_extra_options)
 

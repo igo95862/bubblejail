@@ -20,8 +20,8 @@ class SandboxConfigBase:
     def to_args(self) -> Iterator[str]:
         yield self.arg_word
 
-    def get_sort_key(self) -> str | None:
-        return None
+    def get_sort_key(self) -> str:
+        return ""
 
 
 class ShareNetwork(SandboxConfigBase):
