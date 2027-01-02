@@ -40,6 +40,7 @@ class HelperTests(IsolatedAsyncioTestCase):
             no_child_timeout=None,
             use_fixups=False,
         )
+        self.enterContext(self.test_socket)
 
     async def asyncSetUp(self) -> None:
         # Set asyncio debug mode
