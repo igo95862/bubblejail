@@ -79,7 +79,7 @@ class BubblejailDirectories:
             if possible_instance_path.is_dir():
                 return BubblejailInstance(possible_instance_path)
 
-        raise BubblejailInstanceNotFoundError(instance_name)
+        raise BubblejailInstanceNotFoundError(f"Instance {instance_name!r} not found")
 
     @classmethod
     def profile_get(cls, profile_name: str) -> BubblejailProfile:
