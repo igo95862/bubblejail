@@ -13,6 +13,9 @@ Chromium web browser
 [services.common]
 executable_name = "/usr/bin/chromium"
 [services.x11]
+required = false
+[services.wayland]
+required = false
 [services.network]
 [services.direct_rendering]
 [services.pulse_audio]

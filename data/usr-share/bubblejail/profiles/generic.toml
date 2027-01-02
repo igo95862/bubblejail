@@ -9,7 +9,9 @@ Useful for sandboxing applications that don't have a profile.
 
 [services.common]
 [services.x11]
+required = false
 [services.wayland]
+required = false
 [services.network]
 [services.pulse_audio]
 [services.direct_rendering]

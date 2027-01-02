@@ -16,6 +16,9 @@ executable_name = "/usr/bin/steam"
 dbus_name = "com.steampowered.*"
 
 [services.x11]
+required = true
+[services.wayland]
+required = false
 [services.pulse_audio]
 [services.network]
 [services.direct_rendering]

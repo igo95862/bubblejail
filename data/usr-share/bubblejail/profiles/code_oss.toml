@@ -21,6 +21,9 @@ home directory.
 executable_name = ["/usr/bin/code-oss", "--wait"]
 
 [services.x11]
+required = false
+[services.wayland]
+required = false
 [services.network]
 
 [services.home_share]
